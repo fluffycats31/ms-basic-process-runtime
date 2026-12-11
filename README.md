@@ -66,41 +66,41 @@ int32_t UnhandledExceptionFilter(PEXCEPTION_POINTERS exception_pointers) {
 * Windows Kernel
 
 ## NtBpXxx Functions
-NtBpFlushBuffersFile
-NtBpManageProcessTlsInformation
-NtBpTestAlert
-NtBpFlushInstructionCache
-NtBpReadFile
-NtBpWriteFile
-NtBpClose
-NtBpWaitForMultipleObjects
-NtBpWaitForSingleObject
-NtBpGetCurrentProcessorNumberEx
-NtBpManageProcessDynamicFunctionTable
-NtBpZeroTlsCellThread
-NtBpCreateThreadEx
-NtBpTerminateProcess
-NtBpTerminateThread
-NtBpAlertThreadByThreadIdEx
-NtBpWaitForAlertByThreadId
-NtBpResetEvent
-NtBpSetEventEx
-NtBpQueryPerformanceCounter
-NtBpDelayExecution
-NtBpAllocateVirtualMemoryEx
-NtBpMapViewOfSectionEx
-NtBpUnmapViewOfSectionEx
-NtBpFreeVirtualMemory
-NtBpQueryVirtualMemory
-NtBpProtectVirtualMemory
+* NtBpFlushBuffersFile
+* NtBpManageProcessTlsInformation
+* NtBpTestAlert
+* NtBpFlushInstructionCache
+* NtBpReadFile
+* NtBpWriteFile
+* NtBpClose
+* NtBpWaitForMultipleObjects
+* NtBpWaitForSingleObject
+* NtBpGetCurrentProcessorNumberEx
+* NtBpManageProcessDynamicFunctionTable
+* NtBpZeroTlsCellThread
+* NtBpCreateThreadEx
+* NtBpTerminateProcess
+* NtBpTerminateThread
+* NtBpAlertThreadByThreadIdEx
+* NtBpWaitForAlertByThreadId
+* NtBpResetEvent
+* NtBpSetEventEx
+* NtBpQueryPerformanceCounter
+* NtBpDelayExecution
+* NtBpAllocateVirtualMemoryEx
+* NtBpMapViewOfSectionEx
+* NtBpUnmapViewOfSectionEx
+* NtBpFreeVirtualMemory
+* NtBpQueryVirtualMemory
+* NtBpProtectVirtualMemory
 
 * All functions have no x-refs anywhere in the binary
 * All functions are not exported
 
 So where is this? IDA won't show us normally. The actual references live at KeBasicServiceDescriptorTable.
 
-## Overlooked?
-KeBasicServiceDescriptorTable holds a pointer to the service table base which is normally KiBasicServiceTable. KeBasicServiceDescriptorTable sits inside ALMOSTRO which a read/write section, meaning anyone can patch the service table base to be inside their own driver. Then modify the entries to be relative to functions inside their own driver as well. KiBasicServiceTable is not protected by patchguard, KeBasicServiceDescriptorTable lives inside .rdata but we never touch it, so no issues here.
+## Overlooked security to hooking the all NtBpXxx functions
+KeBasicServiceDescriptorTable holds a pointer to the service table base which is normally KiBasicServiceTable. KeBasicServiceDescriptorTable sits inside ALMOSTRO which a read/write section, meaning anyone can patch the service table base to be inside their own driver. Then modify the entries to be relative to functions inside their own driver as well. KiBasicServiceTable is not protected by patchguard, KeBasicServiceDescriptorTable lives inside .rdata but we never touch it, so no issues there.
 
 ## Dump of KiBasicServiceTable
 ```text
