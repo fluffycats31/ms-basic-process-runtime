@@ -5,7 +5,8 @@ NTSTATUS NtBpMapViewOfSectionEx(HANDLE SectionHandle, HANDLE ProcessHandle, PVOI
     ULONG PageProtection,
     PMEM_EXTENDED_PARAMETER ExtendedParameters,
     ULONG ExtendedParameterCount) {
-    if ((AllocationType & 0xFF2BDFFF) != 0)
+    if ((AllocationType & ~(MEM_RESERVE | MEM_RESERVE_PLACEHOLDER | MEM_TOP_DOWN |
+        MEM_PHYSICAL | MEM_DIFFERENT_IMAGE_BASE_OK)) != 0)
         return STATUS_INVALID_PARAMETER_6;
 
     return MiMapViewOfSectionExCommon(SectionHandle, ProcessHandle, 0,
