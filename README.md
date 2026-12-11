@@ -7,6 +7,9 @@ Microsoft Basic Process Runtime
 ### First glance
 It seems that ben.dll acts a API interface for bpdll.dll. It provides this by using the UnhandledExceptionFilter to handled forced exceptions from bpdll.dll to invoke functions without bpdll.dll actually needing them to be inside their IAT. Aslong as ben.dll is loaded into a process, a special crafted exception allows for one to invoke a large amount of functions thru ben.dll. This seems to be a way to prevent reverese engineering or allowing for segmentation of critical components that are currently not added. Mitigating the attack surface.
 
+### Second glance
+Looking funny now, ben.dll calls into bpdll.dll.
+
 ### Entry point
 ```c++
 bool BenbpDllMain(HINSTANCE instance, uint32_t reason, void* reserved) {
@@ -21,6 +24,10 @@ bool BenbpDllMain(HINSTANCE instance, uint32_t reason, void* reserved) {
 ```
 
 ### Unhandled Exception Handler
+* qword_18000D600 is unknown but seems to be a global context, which is manually allocated via RtlAllocateHeap which is called by SetUnhandledExceptionFilter
+* 0x10 is a reserved ExceptionFlag
+* BasepCurrentTopLevelFilter is called via _guard_dispatch_icall_nop and takes in exception_pointers
+* If process is being debugged the exception filter is skipped, seems to be a way to prevent live debugging of processes with this implemented
 
 ```c++
 int32_t UnhandledExceptionFilter(PEXCEPTION_POINTERS exception_pointers) {
