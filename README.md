@@ -135,3 +135,13 @@ idx  RVA        VA            Name
  27  0x005e7f84  0x1405e7f84  NtBpFlushBuffersFile
  28  0x0062bf5c  0x14062bf5c  NtBpManageProcessTlsInformation
 ```
+
+# Resources
+http://h4c.team/en/posts/115
+https://x.com/yarden_shafir/status/2130815660834070545
+https://x.com/yarden_shafir/status/2130798786520002752
+https://www.geoffchappell.com/studies/windows/km/ntoskrnl/inc/api/ntexapi_x/kuser_shared_data/index.htm
+https://winbindex.m417z.com/
+https://ntdoc.m417z.com
+https://j00ru.vexillium.org/syscalls/nt/64/
+https://x.com/XenoPanther/status/2118787839207092657
