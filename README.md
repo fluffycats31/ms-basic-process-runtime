@@ -61,3 +61,77 @@ int32_t UnhandledExceptionFilter(PEXCEPTION_POINTERS exception_pointers) {
 
 ## bpdll.dll
 * Basic Process Runtime
+
+## ntoskrnl.exe
+* Windows Kernel
+
+## NtBpXxx Functions
+NtBpFlushBuffersFile
+NtBpManageProcessTlsInformation
+NtBpTestAlert
+NtBpFlushInstructionCache
+NtBpReadFile
+NtBpWriteFile
+NtBpClose
+NtBpWaitForMultipleObjects
+NtBpWaitForSingleObject
+NtBpGetCurrentProcessorNumberEx
+NtBpManageProcessDynamicFunctionTable
+NtBpZeroTlsCellThread
+NtBpCreateThreadEx
+NtBpTerminateProcess
+NtBpTerminateThread
+NtBpAlertThreadByThreadIdEx
+NtBpWaitForAlertByThreadId
+NtBpResetEvent
+NtBpSetEventEx
+NtBpQueryPerformanceCounter
+NtBpDelayExecution
+NtBpAllocateVirtualMemoryEx
+NtBpMapViewOfSectionEx
+NtBpUnmapViewOfSectionEx
+NtBpFreeVirtualMemory
+NtBpQueryVirtualMemory
+NtBpProtectVirtualMemory
+
+* All functions have no x-refs anywhere in the binary
+* All functions are not exported
+
+So where is this? IDA won't show us normally. The actual references live at KeBasicServiceDescriptorTable.
+
+## Overlooked?
+KeBasicServiceDescriptorTable holds a pointer to the service table base which is normally KiBasicServiceTable. KeBasicServiceDescriptorTable sits inside ALMOSTRO which a read/write section, meaning anyone can patch the service table base to be inside their own driver. Then modify the entries to be relative to functions inside their own driver as well. KiBasicServiceTable is not protected by patchguard, KeBasicServiceDescriptorTable lives inside .rdata but we never touch it, so no issues here.
+
+## Dump of KiBasicServiceTable
+```text
+idx  RVA        VA            Name
+  0  0x0083af80  0x14083af80  NtBpAllocateVirtualMemoryEx
+  1  0x0083dcd0  0x14083dcd0  NtBpFreeVirtualMemory
+  2  0x0083d4f4  0x14083d4f4  NtBpMapViewOfSectionEx
+  3  0x0083db68  0x14083db68  NtBpUnmapViewOfSectionEx
+  4  0x0084b2bc  0x14084b2bc  NtBpProtectVirtualMemory
+  5  0x00847e78  0x140847e78  NtBpQueryVirtualMemory
+  6  0x007e2594  0x1407e2594  NtBpTerminateProcess
+  7  0x007e25ac  0x1407e25ac  NtBpTerminateThread
+  8  0x007e0568  0x1407e0568  NtBpCreateThreadEx
+  9  0x007e0138  0x1407e0138  NtBpManageProcessDynamicFunctionTable
+ 10  0x007e0158  0x1407e0158  NtBpZeroTlsCellThread
+ 11  0x007e0120  0x1407e0120  NtBpGetCurrentProcessorNumberEx
+ 12  0x0081e3ec  0x14081e3ec  NtBpQueryPerformanceCounter
+ 13  0x007e5ef8  0x1407e5ef8  NtBpAlertThreadByThreadIdEx
+ 14  0x007e5f10  0x1407e5f10  NtBpWaitForAlertByThreadId
+ 15  0x008184a8  0x1408184a8  NtBpResetEvent
+ 16  0x008184c0  0x1408184c0  NtBpSetEventEx
+ 17  0x007b2f48  0x1407b2f48  NtBpWaitForSingleObject
+ 18  0x007b2f28  0x1407b2f28  NtBpWaitForMultipleObjects
+ 19  0x0062c9c8  0x14062c9c8  NtBpTestAlert
+ 20  0x00712840  0x140712840  NtBpContinueEx
+ 21  0x00712e10  0x140712e10  NtBpRaiseException
+ 22  0x007b2c18  0x1407b2c18  NtBpClose
+ 23  0x0078c40c  0x14078c40c  NtBpReadFile
+ 24  0x0078c460  0x14078c460  NtBpWriteFile
+ 25  0x00820f98  0x140820f98  NtBpDelayExecution
+ 26  0x006ee580  0x1406ee580  NtBpFlushInstructionCache
+ 27  0x005e7f84  0x1405e7f84  NtBpFlushBuffersFile
+ 28  0x0062bf5c  0x14062bf5c  NtBpManageProcessTlsInformation
+```
