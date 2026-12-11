@@ -28,6 +28,7 @@ bool BenbpDllMain(HINSTANCE instance, uint32_t reason, void* reserved) {
 * 0x10 is a reserved ExceptionFlag
 * BasepCurrentTopLevelFilter is called via _guard_dispatch_icall_nop and takes in exception_pointers
 * If process is being debugged the exception filter is skipped, seems to be a way to prevent live debugging of processes with this implemented
+* BasepFillUEFInfo seems to fill something in that global context, lpTopLevelExceptionFilter. It records the memory type, allocation base, region size, mapped file name (unicode)
 
 ```c++
 int32_t UnhandledExceptionFilter(PEXCEPTION_POINTERS exception_pointers) {
