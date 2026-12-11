@@ -1,23 +1,37 @@
-int32_t UnhandledExceptionFilter(PEXCEPTION_POINTERS exception_pointers) {
-  if ((exception_pointers->ExceptionRecord->ExceptionFlags & 0x10) != 0 || NtCurrentPeb()->BeingDebugged)
+LONG UnhandledExceptionFilter(PEXCEPTION_POINTERS exception_pointers) {
+    if ((exception_pointers->ExceptionRecord->ExceptionFlags & EXCEPTION_NESTED_CALL) != 0 ||
+        NtCurrentPeb()->BeingDebugged)
         return EXCEPTION_CONTINUE_SEARCH;
 
-  RtlAcquireSRWLockExclusive(&unk_18000D5F0);
-  auto* decoded_pointer = RtlDecodePointer(BasepCurrentTopLevelFilter);
-  if (decoded_pointer && (unsigned int)BasepFillUEFInfo(v2, qword_18000D600 + 568) && *(_QWORD *)qword_18000D600 == *(_QWORD *)(qword_18000D600 + 568) 
-    && *(_QWORD *)(qword_18000D600 + 8) == *(_QWORD *)(qword_18000D600 + 576)
-    && (v3 = *(_DWORD *)(qword_18000D600 + 16), v3 == *(_DWORD *)(qword_18000D600 + 584))
-    && ((v3 & 0x1040000) == 0
-     || *(_WORD *)(qword_18000D600 + 24) == *(_WORD *)(qword_18000D600 + 592)
-     && !wcsnicmp(*(const wchar_t **)(qword_18000D600 + 32), *(const wchar_t **)(qword_18000D600 + 600), (unsigned __int64)*(unsigned __int16 *)(qword_18000D600 + 24) >> 1))) {
-    RtlReleaseSRWLockExclusive(&unk_18000D5F0);
-    result = guard_dispatch_icall_nop(exception_pointers);
-    if (((result + 1) & 0xFFFFFFFD) == 0)
-      return result;
-    else if (!result)
-        return NtCurrentPeb()->BeingDebugged == 0;
-  } else
-    RtlReleaseSRWLockExclusive(&unk_18000D5F0);
+    RtlAcquireSRWLockExclusive(&BasepUEFLock);
 
-  return EXCEPTION_EXECUTE_HANDLER;
+    auto filter = (LPTOP_LEVEL_EXCEPTION_FILTER)RtlDecodePointer(BasepCurrentTopLevelFilter);
+    if (filter == nullptr) {
+        RtlReleaseSRWLockExclusive(&BasepUEFLock);
+        return EXCEPTION_EXECUTE_HANDLER;
+    }
+
+    PBASEP_UEF_CONTEXT context = BasepUEFContext;
+    if (!BasepFillUEFInfo(filter, &context->Current) ||
+        context->Baseline.AllocationBase != context->Current.AllocationBase ||
+        context->Baseline.RegionSize != context->Current.RegionSize ||
+        context->Baseline.Type != context->Current.Type ||
+        ((context->Baseline.Type & (MEM_IMAGE | MEM_MAPPED)) != 0 &&
+         (context->Baseline.ImageName.Length != context->Current.ImageName.Length ||
+          _wcsnicmp(context->Baseline.ImageName.Buffer, context->Current.ImageName.Buffer,
+              context->Baseline.ImageName.Length / sizeof(WCHAR)) != 0))) {
+        RtlReleaseSRWLockExclusive(&BasepUEFLock);
+        return EXCEPTION_EXECUTE_HANDLER;
+    }
+
+    RtlReleaseSRWLockExclusive(&BasepUEFLock);
+
+    LONG result = filter(exception_pointers);
+    if (result == EXCEPTION_CONTINUE_EXECUTION || result == EXCEPTION_EXECUTE_HANDLER)
+        return result;
+
+    if (result == EXCEPTION_CONTINUE_SEARCH)
+        return NtCurrentPeb()->BeingDebugged == 0;
+
+    return EXCEPTION_EXECUTE_HANDLER;
 }

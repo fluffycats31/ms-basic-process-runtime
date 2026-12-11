@@ -13,51 +13,47 @@ It seems that ben.dll acts a API interface for bpdll.dll. It provides this by us
 ### Second glance
 Looking funny now, ben.dll calls into bpdll.dll.
 
+### Third glance
+What the fuck am I smoking?
+
 ### Entry point
 ```c++
 bool BenbpDllMain(HINSTANCE instance, uint32_t reason, void* reserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         _cpu_features_init(instance, reason, reserved);
         ::BasepCurrentTopLevelFilter = RtlEncodePointer(nullptr);
-        return RtlSetUnhandledExceptionFilter(UnhandledExceptionFilter);
+        RtlSetUnhandledExceptionFilter(UnhandledExceptionFilter);
     }
 
     return true;
 }
 ```
 
-### Unhandled Exception Handler
-* qword_18000D600 is unknown but seems to be a global context, which is manually allocated via RtlAllocateHeap which is called by SetUnhandledExceptionFilter
-* 0x10 is a reserved ExceptionFlag
-* BasepCurrentTopLevelFilter is called via _guard_dispatch_icall_nop and takes in exception_pointers
-* If process is being debugged the exception filter is skipped, seems to be a way to prevent live debugging of processes with this implemented
-* BasepFillUEFInfo seems to fill something in that global context, lpTopLevelExceptionFilter. It records the memory type, allocation base, region size, mapped file name (unicode)
+### Exception handler between the dlls
+* `bpdll.dll` has no import table; `ben.dll` imports 121 functions from it.
+* bpdll to ben is one encoded pointer at `bpdll+0x57260`. `LdrpInitializeProcess` sets it to `RtlEncodePointer(nullptr)`, `BenbpDllMain` puts `ben!UnhandledExceptionFilter` in it.
+* `RtlUserThreadStart` runs the thread entry in a `__try` (`0x4267`-`0x4277`). Its filter (`0x43af0`) decodes the pointer and calls it with the exception pointers; null falls back to `RtlUnhandledExceptionFilter2`.
+* `ben!UnhandledExceptionFilter` calls the pointer at `ben+0xD620`, set by `SetUnhandledExceptionFilter`.
+* `BasepFillUEFInfo` records allocation base, region size, type and mapped file name. The record is `0x238` bytes; `SetUnhandledExceptionFilter` keeps two of them in a `0x470` block at `ben+0xD600`, under the lock at `ben+0xD5F0`.
+* `UnhandledExceptionFilter` skips nested exceptions and debugged processes, compares the fresh record to the baseline, then calls the filter. A changed region means no call. Result: `-1` and `1` pass, `0` becomes `!BeingDebugged`, anything else becomes `1`.
+* One pointer, one argument (`PEXCEPTION_POINTERS`). The exception selects nothing; the target is whoever called `SetUnhandledExceptionFilter`.
 
 ```c++
-int32_t UnhandledExceptionFilter(PEXCEPTION_POINTERS exception_pointers) {
-  if ((exception_pointers->ExceptionRecord->ExceptionFlags & 0x10) != 0 || NtCurrentPeb()->BeingDebugged)
-        return EXCEPTION_CONTINUE_SEARCH;
+typedef struct _BASEP_UEF_INFO {
+    PVOID AllocationBase;
+    SIZE_T RegionSize;
+    ULONG Type;
+    UNICODE_STRING ImageName;
+    WCHAR ImageNameBuffer[MAX_PATH + 1];
+} BASEP_UEF_INFO, *PBASEP_UEF_INFO;
 
-  RtlAcquireSRWLockExclusive(&unk_18000D5F0);
-  auto* decoded_pointer = RtlDecodePointer(BasepCurrentTopLevelFilter);
-  if (decoded_pointer && (unsigned int)BasepFillUEFInfo(v2, qword_18000D600 + 568) && *(_QWORD *)qword_18000D600 == *(_QWORD *)(qword_18000D600 + 568) 
-    && *(_QWORD *)(qword_18000D600 + 8) == *(_QWORD *)(qword_18000D600 + 576)
-    && (v3 = *(_DWORD *)(qword_18000D600 + 16), v3 == *(_DWORD *)(qword_18000D600 + 584))
-    && ((v3 & 0x1040000) == 0
-     || *(_WORD *)(qword_18000D600 + 24) == *(_WORD *)(qword_18000D600 + 592)
-     && !wcsnicmp(*(const wchar_t **)(qword_18000D600 + 32), *(const wchar_t **)(qword_18000D600 + 600), (unsigned __int64)*(unsigned __int16 *)(qword_18000D600 + 24) >> 1))) {
-    RtlReleaseSRWLockExclusive(&unk_18000D5F0);
-    result = guard_dispatch_icall_nop(exception_pointers);
-    if (((result + 1) & 0xFFFFFFFD) == 0)
-      return result;
-    else if (!result)
-        return NtCurrentPeb()->BeingDebugged == 0;
-  } else
-    RtlReleaseSRWLockExclusive(&unk_18000D5F0);
-
-  return EXCEPTION_EXECUTE_HANDLER;
-}
+typedef struct _BASEP_UEF_CONTEXT {
+    BASEP_UEF_INFO Baseline;
+    BASEP_UEF_INFO Current;
+} BASEP_UEF_CONTEXT, *PBASEP_UEF_CONTEXT;
 ```
+
+Sources: `cpp/ben/basep_fill_uef_info.cpp`, `cpp/ben/set_unhandled_exception_filter.cpp`, `cpp/ben/unhandled_exception_filter.cpp`, `cpp/ben/entry.cpp`, `cpp/bpdll/RtlSetUnhandledExceptionFilter.cpp`, `cpp/bpdll/RtlUserThreadStartFilter.cpp`.
 
 ## bpdll.dll
 * Basic Process Runtime
