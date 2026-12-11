@@ -90,6 +90,7 @@ Sources: `cpp/ben/basep_fill_uef_info.cpp`, `cpp/ben/set_unhandled_exception_fil
 * NtBpQueryVirtualMemory
 * NtBpProtectVirtualMemory
 
+### The base rules
 * All functions have no x-refs anywhere in the binary
 * All functions are not exported
 
